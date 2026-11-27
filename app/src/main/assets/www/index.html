@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>생활도구</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <!-- 달력 -->
+  <section class="page active" id="page-cal">
+    <header class="topbar">
+      <button class="icon-btn" id="cal-today" aria-label="오늘"><span class="today-badge" id="today-badge">27</span></button>
+      <div class="cal-title" id="cal-title">11월</div>
+      <div class="cal-year" id="cal-year">2026</div>
+    </header>
+    <div class="cal-week">
+      <span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span>
+    </div>
+    <div class="cal-grid" id="cal-grid"></div>
+    <div class="cal-info" id="cal-info"></div>
+  </section>
+
+  <!-- 알람 -->
+  <section class="page" id="page-alarm">
+    <div class="alarm-hero">
+      <div class="alarm-next" id="alarm-next">켜진 알람이 없습니다</div>
+      <div class="alarm-next-sub" id="alarm-next-sub"></div>
+    </div>
+    <div class="alarm-tools">
+      <button class="icon-btn" id="alarm-add" aria-label="알람 추가">
+        <svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>
+      </button>
+      <button class="icon-btn" id="alarm-select" aria-label="편집">
+        <svg viewBox="0 0 24 24" class="fill"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg>
+      </button>
+    </div>
+    <div class="alarm-list" id="alarm-list"></div>
+    <div class="select-bar" id="select-bar">
+      <button id="sel-all">전체 선택</button>
+      <span id="sel-count">0개 선택됨</span>
+      <button id="sel-del" class="danger">삭제</button>
+    </div>
+  </section>
+
+  <!-- 계산기 -->
+  <section class="page" id="page-calc">
+    <div class="calc-display">
+      <div class="calc-expr" id="calc-expr"></div>
+      <div class="calc-preview" id="calc-preview"></div>
+    </div>
+    <div class="calc-tools">
+      <button class="icon-btn" id="calc-hist-btn" aria-label="기록">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5h4"/></svg>
+      </button>
+      <button class="icon-btn" id="calc-fx-btn" aria-label="환율 변환">
+        <svg viewBox="0 0 24 24"><path d="M5 9h13l-4-4M19 15H6l4 4"/></svg>
+      </button>
+      <span class="flex1"></span>
+      <button class="icon-btn accent" id="calc-back" aria-label="지우기">
+        <svg viewBox="0 0 24 24"><path d="M9 5h11v14H9l-6-7z"/><path d="M12 9l5 6M17 9l-5 6"/></svg>
+      </button>
+    </div>
+    <div class="calc-pad" id="calc-pad"></div>
+    <div class="calc-history" id="calc-history">
+      <div class="hist-list" id="hist-list"></div>
+      <button class="hist-clear" id="hist-clear">기록 삭제</button>
+    </div>
+  </section>
+
+  <!-- 환율 -->
+  <section class="page" id="page-fx">
+    <header class="fx-head">
+      <div class="fx-pair"><span class="flag">🇺🇸</span> USD <span class="arrow">→</span> <span class="flag">🇰🇷</span> KRW</div>
+      <div class="fx-live" id="fx-live"><i></i>실시간</div>
+    </header>
+    <div class="fx-price" id="fx-price">—</div>
+    <div class="fx-change" id="fx-change"></div>
+    <div class="fx-time" id="fx-time"></div>
+    <div class="fx-chart-wrap">
+      <div class="fx-tip" id="fx-tip"></div>
+      <svg id="fx-chart" preserveAspectRatio="none"></svg>
+    </div>
+    <div class="fx-ranges" id="fx-ranges">
+      <button data-r="1d" class="on">1일</button><button data-r="5d">1주</button><button data-r="1mo">1개월</button><button data-r="3mo">3개월</button><button data-r="1y">1년</button><button data-r="5y">5년</button>
+    </div>
+    <div class="fx-stats" id="fx-stats"></div>
+    <div class="fx-conv">
+      <label class="conv-row"><span class="cur">🇺🇸 USD</span><input id="conv-usd" inputmode="decimal" value="1"></label>
+      <button class="conv-swap" aria-label="변환" tabindex="-1"><svg viewBox="0 0 24 24"><path d="M7 4v16l-3-3M17 20V4l3 3"/></svg></button>
+      <label class="conv-row"><span class="cur">🇰🇷 KRW</span><input id="conv-krw" inputmode="decimal"></label>
+    </div>
+    <div class="fx-src">데이터: Yahoo Finance · 30초마다 자동 갱신</div>
+  </section>
+
+  <nav class="tabbar" id="tabbar">
+    <button data-p="cal" class="on"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>달력</span></button>
+    <button data-p="alarm"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4.5l3 2M4 5.5L7 3M20 5.5L17 3"/></svg><span>알람</span></button>
+    <button data-p="calc"><svg viewBox="0 0 24 24"><rect x="4.5" y="3" width="15" height="18" rx="3"/><path d="M8 7.5h8M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01"/></svg><span>계산기</span></button>
+    <button data-p="fx"><svg viewBox="0 0 24 24"><path d="M3.5 17l5-5.5 4 3.5 8-8.5"/><path d="M15 6.5h5.5V12"/></svg><span>환율</span></button>
+  </nav>
+
+  <!-- 알람 편집 -->
+  <div class="sheet" id="alarm-editor">
+    <div class="sheet-body">
+      <div class="ed-when" id="ed-when"></div>
+      <div class="wheel-row">
+        <div class="wheel" id="w-ampm"></div>
+        <div class="wheel" id="w-hour"></div>
+        <div class="colon">:</div>
+        <div class="wheel" id="w-min"></div>
+        <div class="wheel-hl"></div>
+      </div>
+      <div class="ed-card">
+        <div class="ed-days" id="ed-days"></div>
+        <input class="ed-label" id="ed-label" placeholder="알람 이름" maxlength="30">
+        <div class="ed-opt"><span>알람음</span><label class="switch"><input type="checkbox" id="ed-sound" checked><i></i></label></div>
+        <div class="ed-opt"><span>진동</span><label class="switch"><input type="checkbox" id="ed-vib" checked><i></i></label></div>
+        <div class="ed-opt"><span>다시 울림 (5분, 3회)</span><label class="switch"><input type="checkbox" id="ed-snooze" checked><i></i></label></div>
+      </div>
+    </div>
+    <div class="sheet-actions">
+      <button id="ed-cancel">취소</button>
+      <button id="ed-save" class="primary">저장</button>
+    </div>
+  </div>
+
+  <!-- 확인창 -->
+  <div class="dialog-wrap" id="dialog">
+    <div class="dialog">
+      <div class="dialog-msg" id="dialog-msg"></div>
+      <div class="dialog-btns"><button id="dialog-no">아니요</button><button id="dialog-yes" class="primary">예</button></div>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+</div>
+<script src="holidays.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
