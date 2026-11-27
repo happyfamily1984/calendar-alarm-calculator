@@ -30,7 +30,7 @@ let curTab = 'cal';
 function showTab(p) {
   curTab = p;
   document.querySelectorAll('.page').forEach(el => el.classList.toggle('active', el.id === 'page-' + p));
-  document.querySelectorAll('#tabbar button').forEach(b => b.classList.toggle('on', b.dataset.p === p));
+  document.querySelectorAll('#tabbar button').forEach((b, i) => { b.classList.toggle('on', b.dataset.p === p); if (b.dataset.p === p) $('#tab-ind').style.left = (i * 25 + 3.5) + '%'; });
   if (p === 'alarm') renderAlarms();
   if (p === 'fx') fxStart(); else fxStop();
   if (p === 'cal') renderCal();
@@ -60,8 +60,7 @@ function holidaysOf(d) {
 function renderCal() {
   const t = today0();
   $('#today-badge').textContent = t.getDate();
-  $('#cal-title').textContent = (calM + 1) + '월';
-  $('#cal-year').textContent = calY;
+  $('#cal-ym').textContent = `${calY}년 ${calM + 1}월`;
   const first = new Date(calY, calM, 1);
   const start = new Date(calY, calM, 1 - first.getDay());
   const days = new Date(calY, calM + 1, 0).getDate();
@@ -77,7 +76,7 @@ function renderCal() {
     const col = red || wd === 0 ? 'sun' : wd === 6 ? 'sat' : '';
     let html = `<div class="num ${col}">${d.getDate()}</div>`;
     if (wd === 0) { const l = lunarOf(d); if (l) html += `<div class="lunar">${l.m}.${l.d}</div>`; }
-    hs.forEach(h => { html += `<div class="tag${h.red ? '' : ' nat'}">${h.n}</div>`; });
+    hs.forEach(h => { html += `<div class="tag${h.red ? '' : ' nat'}">${/대체/.test(h.n) ? '대체휴일' : h.n}</div>`; });
     c.innerHTML = html;
     c.onclick = () => {
       calSel = d;
@@ -94,10 +93,27 @@ function renderCalInfo() {
   let right;
   if (hs.length) right = `<div class="h${hs.every(h => !h.red) ? ' nat' : ''}">${hs.map(h => h.n).join('<br>')}</div>`;
   else right = `<div class="dd">${diff === 0 ? '오늘' : diff > 0 ? diff + '일 후' : -diff + '일 전'}</div>`;
-  $('#cal-info').innerHTML = `<div><div class="d">${d.getMonth()+1}월 ${d.getDate()}일 (${WD[d.getDay()]})</div>` +
-    (l ? `<div class="l">음력 ${l.leap ? '윤' : ''}${l.m}월 ${l.d}일</div>` : '') + `</div>${right}`;
+  let pill;
+  if (hs.length) pill = `<div class="pill${hs.every(h => !h.red) ? ' nat' : ''}">${hs.map(h => h.n).join(' · ')}</div>`;
+  else pill = `<div class="pill dd">${diff === 0 ? '오늘' : diff > 0 ? diff + '일 후' : -diff + '일 전'}</div>`;
+  const ico = '<svg class="ci-ico" viewBox="0 0 24 24"><rect x="3" y="4.5" width="15" height="15" rx="3"/><path d="M3 9h15M7 2.5v4M14 2.5v4"/><circle cx="17.5" cy="17.5" r="4.2" fill="#fff"/><path d="M17.5 15.6v2l1.3 1"/></svg>';
+  const sub = hs.length ? hs.map(h => h.n).join(', ') + (l ? ` · 음력 ${l.leap ? '윤' : ''}${l.m}.${l.d}` : '') : (l ? `음력 ${l.leap ? '윤' : ''}${l.m}월 ${l.d}일` : '');
+  $('#cal-info').innerHTML = `${ico}<div><div class="d">${d.getMonth()+1}월 ${d.getDate()}일 (${WD[d.getDay()]})</div><div class="l">${sub}</div></div>${pill}`;
 }
 function moveMonth(n) { calM += n; if (calM < 0) { calM = 11; calY--; } if (calM > 11) { calM = 0; calY++; } renderCal(); }
+$('#cal-prev').onclick = () => moveMonth(-1);
+$('#cal-next').onclick = () => moveMonth(1);
+let ymY;
+function renderYM() {
+  $('#ym-y').textContent = ymY + '년';
+  $('#ym-months').innerHTML = Array.from({length: 12}, (_, i) => `<button data-m="${i}" class="${ymY === calY && i === calM ? 'on' : ''}">${i + 1}월</button>`).join('');
+  $('#ym-months').querySelectorAll('button').forEach(b => b.onclick = () => { calY = ymY; calM = +b.dataset.m; closeYM(); renderCal(); });
+}
+function closeYM() { $('#ym-picker').classList.remove('show'); }
+$('#cal-title').onclick = () => { ymY = calY; renderYM(); $('#ym-picker').classList.add('show'); };
+$('#ym-prev').onclick = () => { ymY--; renderYM(); };
+$('#ym-next').onclick = () => { ymY++; renderYM(); };
+$('#ym-picker').onclick = e => { if (e.target.id === 'ym-picker') closeYM(); };
 $('#cal-today').onclick = () => { const t = today0(); calY = t.getFullYear(); calM = t.getMonth(); calSel = t; renderCal(); };
 (() => {
   const g = $('#cal-grid'); let sx = 0, sy = 0, tracking = false;
@@ -150,9 +166,9 @@ function renderAlarms() {
   let best = null;
   alarms.forEach(a => { if (a.on) { const f = nextFire(a, now); if (f && (!best || f < best)) best = f; } });
   if (best) {
-    $('#alarm-next').textContent = untilText(best - now) + '에\n알람이 울립니다';
-    $('#alarm-next-sub').textContent = `${best.getMonth()+1}월 ${best.getDate()}일 (${WD[best.getDay()]}) ${apText(best.getHours())} ${h12(best.getHours())}:${pad2(best.getMinutes())}`;
-  } else { $('#alarm-next').textContent = '켜진 알람이\n없습니다'; $('#alarm-next-sub').textContent = ''; }
+    $('#alarm-next').innerHTML = untilText(best - now).replace(/(\d+(일|시간|분))/g, '<em>$1</em>') + '에\n알람이 울립니다';
+    $('#alarm-next-sub').innerHTML = '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M9 15l2 2 4-4"/></svg>' + `${best.getMonth()+1}월 ${best.getDate()}일 (${WD[best.getDay()]}) ${apText(best.getHours())} ${h12(best.getHours())}:${pad2(best.getMinutes())}`;
+  } else { $('#alarm-next').textContent = '켜진 알람이\n없습니다'; $('#alarm-next-sub').innerHTML = ''; }
   list.classList.toggle('selecting', selecting);
   $('#select-bar').classList.toggle('show', selecting);
   $('#sel-count').textContent = picked.size + '개 선택됨';
@@ -163,8 +179,8 @@ function renderAlarms() {
     c.className = 'acard' + (a.on ? '' : ' off') + (picked.has(a.id) ? ' picked' : '');
     let right;
     if (rep) right = '<div class="days">' + WD.map((w, i) => `<b class="${a.days[i] ? 'on' : ''}${i === 0 ? ' s' : ''}">${w}</b>`).join('') + '</div>';
-    else { const f = nextFire(a, now); right = `<div class="days">${f ? `${f.getMonth()+1}월 ${f.getDate()}일 (${WD[f.getDay()]})` : ''}</div>`; }
-    c.innerHTML = `<div class="chk"></div><div class="main">${a.label ? `<div class="lbl">${esc(a.label)}</div>` : ''}<div class="time"><span class="ap">${apText(a.h)}</span><span class="hm">${h12(a.h)}:${pad2(a.m)}</span></div></div>${right}<label class="switch"><input type="checkbox" ${a.on ? 'checked' : ''}><i></i></label>`;
+    else { const f = nextFire(a, now); right = `<div class="days once">${f ? `${f.getMonth()+1}월 ${f.getDate()}일 (${WD[f.getDay()]})` : ''}</div>`; }
+    c.innerHTML = `<div class="chk"></div><div class="main">${a.label ? `<div class="lbl"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 004 0"/></svg>${esc(a.label)}</div>` : ''}<div class="row"><span class="ap">${apText(a.h)}</span><span class="hm">${h12(a.h)}:${pad2(a.m)}</span>${right}</div></div><label class="switch"><input type="checkbox" ${a.on ? 'checked' : ''}><i></i></label>`;
     const sw = c.querySelector('input');
     c.querySelector('.switch').onclick = e => e.stopPropagation();
     sw.onchange = () => {
@@ -196,13 +212,13 @@ $('#alarm-add').onclick = () => openEditor(null);
 
 // 휠 피커
 function buildWheel(el, items, onChange) {
-  el.innerHTML = '<div class="pad" style="height:90px"></div>' + items.map(x => `<div>${x}</div>`).join('') + '<div class="pad" style="height:90px"></div>';
+  const IH = 70;
+  el.innerHTML = `<div class="pad" style="height:${IH}px"></div>` + items.map(x => `<div>${x}</div>`).join('') + `<div class="pad" style="height:${IH}px"></div>`;
   let t = null;
-  el.onscroll = () => { clearTimeout(t); t = setTimeout(onChange, 80); };
-  return {
-    get: () => Math.max(0, Math.min(items.length - 1, Math.round(el.scrollTop / 60))),
-    set: i => { el.scrollTop = i * 60; }
-  };
+  const get = () => Math.max(0, Math.min(items.length - 1, Math.round(el.scrollTop / IH)));
+  const mark = () => { const g = get(); el.querySelectorAll('div:not(.pad)').forEach((d, i) => d.classList.toggle('cur', i === g)); };
+  el.onscroll = () => { mark(); clearTimeout(t); t = setTimeout(onChange, 80); };
+  return { get, set: i => { el.scrollTop = i * IH; mark(); } };
 }
 const HOURS = Array.from({length: 12}, (_, i) => i + 1);
 const MINS = Array.from({length: 60}, (_, i) => pad2(i));
@@ -213,7 +229,7 @@ function updateWhen() {
   const tmp = {h, m, days: edDays};
   const f = nextFire(tmp);
   const rep = edDays.some(Boolean);
-  $('#ed-when').textContent = f ? (rep ? '매주 ' + WD.filter((_, i) => edDays[i]).join(', ') + ' · ' : dayLabel(f) + ' · ') + untilText(f - new Date()) : '';
+  $('#ed-when').innerHTML = f ? (rep ? '매주 <em>' + WD.filter((_, i) => edDays[i]).join(', ') + '</em> · ' : dayLabel(f) + ' · ') + untilText(f - new Date()) : '';
 }
 function renderDays() {
   $('#ed-days').innerHTML = WD.map((w, i) => `<button data-i="${i}" class="${edDays[i] ? 'on' : ''}${i === 0 ? ' s' : i === 6 ? ' t' : ''}">${w}</button>`).join('');
@@ -221,6 +237,7 @@ function renderDays() {
 }
 function openEditor(a) {
   editing = a;
+  $('#ed-title').textContent = a ? '알람 수정' : '알람 추가';
   const now = new Date();
   const h = a ? a.h : (now.getHours() + 1) % 24, m = a ? a.m : 0;
   edDays = a ? a.days.slice() : [0,0,0,0,0,0,0];
@@ -236,6 +253,7 @@ function openEditor(a) {
 }
 function closeEditor() { $('#alarm-editor').classList.remove('show'); editing = null; $('#ed-label').blur(); }
 $('#ed-cancel').onclick = closeEditor;
+$('#ed-back').onclick = closeEditor;
 $('#ed-save').onclick = () => {
   const {h, m} = edValue();
   const data = {h, m, days: edDays.slice(), label: $('#ed-label').value.trim(), on: true,
@@ -533,6 +551,7 @@ window.addEventListener('resize', () => { if (chartData && curTab === 'fx') draw
 /* ---------- 뒤로가기 / 생명주기 ---------- */
 window.onBack = () => {
   if ($('#dialog').classList.contains('show')) return closeDialog();
+  if ($('#ym-picker').classList.contains('show')) return closeYM();
   if ($('#alarm-editor').classList.contains('show')) return closeEditor();
   if ($('#calc-history').classList.contains('show')) return closeHist();
   if (selecting) return exitSelect();
@@ -546,10 +565,11 @@ window.onAppResume = () => {
   if (curTab === 'cal') renderCal();
 };
 window.onAppPause = () => fxStop();
+$('#fx-back').onclick = () => window.onBack();
 document.addEventListener('keydown', e => { if (e.key === 'Escape') window.onBack(); });
 
 loadAlarms();
 const startTab = (location.hash || '').slice(1);
 showTab(['cal', 'alarm', 'calc', 'fx'].includes(startTab) ? startTab : 'cal');
-window.__app = {calcKey, openEditor, setAlarms: a => { alarms = a; renderAlarms(); }, fxRange, goMonth:(y,m,d)=>{calY=y;calM=m;calSel=new Date(y,m,d);renderCal();}};
+window.__app = {showTab, calcKey, openEditor, setAlarms: a => { alarms = a; renderAlarms(); }, fxRange, goMonth:(y,m,d)=>{calY=y;calM=m;calSel=new Date(y,m,d);renderCal();}};
 })();
