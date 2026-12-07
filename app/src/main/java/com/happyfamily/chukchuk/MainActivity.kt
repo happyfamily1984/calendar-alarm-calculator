@@ -35,7 +35,9 @@ class MainActivity : AppCompatActivity() {
     lateinit var web: WebView
     private var pendingTab: String? = null
 
-    private val notiPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { checkFullScreen() }
+    private val notiPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { checkPermissions() }
+    private val ringListener: () -> Unit = { js("window.onRingChange && window.onRingChange()") }
+    private var askedThisRun = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -93,6 +95,31 @@ class MainActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             notiPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else checkPermissions()
+        AlarmService.listeners += ringListener
+    }
+
+    override fun onDestroy() {
+        AlarmService.listeners -= ringListener
+        super.onDestroy()
+    }
+
+    /** 알람 창을 띄우는 데 필요한 권한 안내: 다른 앱 위에 표시 → 전체 화면 알림 */
+    fun checkPermissions(force: Boolean = false) {
+        if (askedThisRun && force) return
+        if (!Settings.canDrawOverlays(this)) {
+            val p = getSharedPreferences("app", MODE_PRIVATE)
+            if (!force && p.getBoolean("overlay_asked", false)) { checkFullScreen(); return }
+            p.edit().putBoolean("overlay_asked", true).apply()
+            askedThisRun = true
+            AlertDialog.Builder(this)
+                .setTitle("알람 창 표시 허용")
+                .setMessage("휴대폰을 사용하는 중에 알람이 울리면 화면에 작은 알람 창을 띄워 바로 끌 수 있게 합니다.\n\n다음 화면에서 '척척일상'의 '다른 앱 위에 표시'를 켜 주세요.")
+                .setPositiveButton("허용하러 가기") { _, _ ->
+                    try { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) } catch (_: Exception) {}
+                }
+                .setNegativeButton("나중에") { _, _ -> checkFullScreen() }
+                .show()
         } else checkFullScreen()
     }
 
@@ -146,6 +173,7 @@ class WebBridge(private val act: MainActivity) {
         try {
             AlarmStore.saveRaw(act, json)
             AlarmScheduler.rescheduleAll(act)
+            if (!Settings.canDrawOverlays(act)) act.runOnUiThread { act.checkPermissions(force = true) }
         } catch (_: Exception) {}
     }
 
@@ -168,6 +196,18 @@ class WebBridge(private val act: MainActivity) {
             } catch (e: Exception) { body = e.message ?: "error" }
             act.js("window.__http($id,$ok,${JSONObject.quote(body)})")
         }
+    }
+
+    @JavascriptInterface
+    fun getRinging(): String {
+        val a = AlarmService.ringing ?: return ""
+        return JSONObject().put("h", a.hour).put("m", a.minute).put("label", a.label)
+            .put("snooze", a.snooze && AlarmService.ringingSnooze < AlarmService.MAX_SNOOZE).toString()
+    }
+
+    @JavascriptInterface
+    fun stopRinging(snooze: Boolean) {
+        act.startService(Intent(act, AlarmService::class.java).setAction(if (snooze) AlarmService.ACTION_SNOOZE else AlarmService.ACTION_DISMISS))
     }
 
     @JavascriptInterface

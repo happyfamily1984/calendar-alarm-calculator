@@ -21,6 +21,7 @@ import java.util.Locale
 class AlarmActivity : ComponentActivity() {
     private val blue = Color.parseColor("#1E5EF2")
     private val navy = Color.parseColor("#101B3A")
+    private val stopListener: () -> Unit = { runOnUiThread { if (AlarmService.ringing == null) finish() } }
 
     private fun dp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics)
 
@@ -62,7 +63,7 @@ class AlarmActivity : ComponentActivity() {
         })
         setContentView(root)
 
-        AlarmService.onStopped = { runOnUiThread { finish() } }
+        AlarmService.listeners += stopListener
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { /* 버튼으로만 끌 수 있음 */ }
         })
@@ -92,7 +93,7 @@ class AlarmActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        AlarmService.onStopped = null
+        AlarmService.listeners -= stopListener
         super.onDestroy()
     }
 }

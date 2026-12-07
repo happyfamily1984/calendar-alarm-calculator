@@ -34,7 +34,7 @@ class AlarmService : Service() {
         /** 현재 울리는 알람 (AlarmActivity 표시용) */
         var ringing: Alarm? = null; private set
         var ringingSnooze: Int = 0; private set
-        var onStopped: (() -> Unit)? = null
+        val listeners = mutableSetOf<() -> Unit>()
 
         fun ensureChannel(ctx: Context) {
             val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -53,6 +53,7 @@ class AlarmService : Service() {
     private var vibrator: Vibrator? = null
     private var wake: PowerManager.WakeLock? = null
     private val handler = Handler(Looper.getMainLooper())
+    private var popup: AlarmPopup? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -78,11 +79,26 @@ class AlarmService : Service() {
 
         if (alarm.sound) startSound()
         if (alarm.vibrate) startVibrate()
-        try { startActivity(Intent(this, AlarmActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
+        showOnScreen(alarm)
+        listeners.toList().forEach { it() }
 
         handler.removeCallbacksAndMessages(null)
         handler.postDelayed({ finishRinging(snooze = true) }, AUTO_STOP_MS)
         return START_NOT_STICKY
+    }
+
+    /** 잠금/화면 꺼짐 → 전체 알람 화면, 사용 중 → 작은 알람 창 */
+    private fun showOnScreen(a: Alarm) {
+        val km = getSystemService(android.app.KeyguardManager::class.java)
+        val pm = getSystemService(PowerManager::class.java)
+        val inUse = pm.isInteractive && !km.isKeyguardLocked
+        if (inUse) {
+            val p = popup ?: AlarmPopup(this).also { popup = it }
+            val shown = p.show(a, a.snooze && ringingSnooze < MAX_SNOOZE,
+                onSnooze = { finishRinging(snooze = true) }, onDismiss = { finishRinging(snooze = false) })
+            if (shown) return
+        }
+        try { startActivity(Intent(this, AlarmActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
     }
 
     private fun buildNotification(a: Alarm): Notification {
@@ -104,7 +120,8 @@ class AlarmService : Service() {
             .setOngoing(true)
             .setFullScreenIntent(full, true)
             .setContentIntent(full)
-            .addAction(0, "해제", dismiss)
+            .setDeleteIntent(dismiss)
+            .addAction(0, "알람 끄기", dismiss)
         if (a.snooze && ringingSnooze < MAX_SNOOZE) b.addAction(0, "다시 울림 (5분)", snooze)
         return b.build()
     }
@@ -149,15 +166,17 @@ class AlarmService : Service() {
             else AlarmScheduler.cancelSnooze(this, a.id)
         }
         ringing = null
+        popup?.hide()
         handler.removeCallbacksAndMessages(null)
         stopFeedback()
         wake?.let { if (it.isHeld) it.release() }; wake = null
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
-        onStopped?.invoke()
+        listeners.toList().forEach { it() }
     }
 
     override fun onDestroy() {
+        popup?.hide()
         stopFeedback()
         wake?.let { if (it.isHeld) it.release() }
         super.onDestroy()

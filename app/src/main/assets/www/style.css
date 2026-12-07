@@ -237,6 +237,16 @@ button.primary{background:linear-gradient(180deg,var(--accent2),var(--accent))!i
 .fx-src{text-align:center;font-size:13px;color:var(--sub);padding:6px 0 14px;display:flex;justify-content:center;align-items:center;gap:6px}
 .fx-src svg{width:16px;height:16px}
 
+/* 울리는 중 배너 */
+.ring-banner{position:absolute;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:70;background:var(--card-solid);border-radius:26px;box-shadow:0 10px 30px rgba(16,27,58,.22);display:none;align-items:center;gap:10px;padding:12px 12px 12px 14px}
+.ring-banner.show{display:flex}
+.ring-banner img{width:46px;height:46px;object-fit:contain;animation:shake .6s infinite}
+@keyframes shake{25%{transform:rotate(-8deg)}75%{transform:rotate(8deg)}}
+.rb-txt{flex:1;min-width:0;display:flex;flex-direction:column}
+.rb-txt b{font-size:20px;font-weight:900}
+.rb-txt span{font-size:13px;color:var(--accent);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ring-banner button{padding:12px 14px;border-radius:20px;font-weight:800;font-size:15px;background:var(--bg)}
+
 /* 다이얼로그/토스트 */
 .dialog-wrap{position:absolute;inset:0;background:rgba(16,27,58,.35);display:none;align-items:flex-end;justify-content:center;z-index:50;padding:16px}
 .dialog-wrap.show{display:flex}

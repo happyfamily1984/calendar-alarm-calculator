@@ -558,7 +558,20 @@ window.onBack = () => {
   if (curTab !== 'cal') return showTab('cal');
   confirmDialog('앱을 종료하겠습니까?', () => { Native ? Native.exitApp() : toast('종료'); });
 };
+function checkRinging() {
+  let r = null;
+  try { r = Native && Native.getRinging ? JSON.parse(Native.getRinging() || 'null') : null; } catch (e) { r = null; }
+  $('#ring-banner').classList.toggle('show', !!r);
+  if (!r) return;
+  $('#rb-time').textContent = `${apText(r.h)} ${h12(r.h)}:${pad2(r.m)}`;
+  $('#rb-label').textContent = r.label || '알람이 울리고 있어요';
+  $('#rb-snooze').style.display = r.snooze ? '' : 'none';
+}
+window.onRingChange = () => { checkRinging(); loadAlarms(); if (curTab === 'alarm') renderAlarms(); };
+$('#rb-off').onclick = () => { Native && Native.stopRinging(false); $('#ring-banner').classList.remove('show'); };
+$('#rb-snooze').onclick = () => { Native && Native.stopRinging(true); $('#ring-banner').classList.remove('show'); toast('5분 뒤에 다시 울립니다'); };
 window.onAppResume = () => {
+  checkRinging();
   loadAlarms();
   if (curTab === 'alarm') renderAlarms();
   if (curTab === 'fx') fxStart();
